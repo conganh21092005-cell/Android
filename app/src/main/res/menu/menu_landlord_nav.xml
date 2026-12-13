@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_rooms" android:icon="@drawable/ic_rooms" android:title="Phòng" />
+    <item android:id="@+id/nav_contracts" android:icon="@drawable/ic_contract" android:title="Hợp đồng" />
+    <item android:id="@+id/nav_invoices" android:icon="@drawable/ic_invoice" android:title="Hóa đơn" />
+    <item android:id="@+id/nav_issues" android:icon="@drawable/ic_issue" android:title="Sự cố" />
+    <item android:id="@+id/nav_stats" android:icon="@drawable/ic_stats" android:title="Thống kê" />
+</menu>

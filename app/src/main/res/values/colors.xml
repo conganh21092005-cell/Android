@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#1565C0</color>
+    <color name="primary_dark">#0D47A1</color>
+    <color name="primary_light">#E3F2FD</color>
+    <color name="secondary">#00897B</color>
+    <color name="bg_screen">#F4F6F9</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="text_primary">#1E293B</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="divider">#E2E8F0</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+
+    <!-- Trạng thái phòng & hóa đơn -->
+    <color name="status_available">#2E7D32</color>
+    <color name="status_available_bg">#E8F5E9</color>
+    <color name="status_deposited">#EF6C00</color>
+    <color name="status_deposited_bg">#FFF3E0</color>
+    <color name="status_occupied">#1565C0</color>
+    <color name="status_occupied_bg">#E3F2FD</color>
+    <color name="status_maintenance">#C62828</color>
+    <color name="status_maintenance_bg">#FFEBEE</color>
+
+    <color name="warning_amber">#F59E0B</color>
+    <color name="warning_bg">#FEF3C7</color>
+</resources>

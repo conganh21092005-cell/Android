@@ -1,0 +1,135 @@
+package com.example.btl.ui.tenant;
+
+import android.app.AlertDialog;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.RatingBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.btl.R;
+import com.example.btl.data.entity.Contract;
+import com.example.btl.data.entity.Issue;
+import com.example.btl.ui.common.adapter.IssueAdapter;
+import com.example.btl.util.ImageHelper;
+import com.example.btl.util.SessionManager;
+import com.example.btl.viewmodel.TenantViewModel;
+
+/**
+ * Tab 3 Khách thuê: Gửi yêu cầu sửa chữa sự cố kèm ảnh chụp Camera, theo dõi 3 trạng thái & đánh giá 1-5 sao.
+ */
+public class TenantIssuesFragment extends Fragment {
+
+    private TenantViewModel viewModel;
+    private SessionManager session;
+    private Contract myContract;
+
+    private String issuePhotoPath = "";
+    private ImageView activePreview;
+
+    private final ActivityResultLauncher<Void> issueCameraLauncher = registerForActivityResult(
+            new ActivityResultContracts.TakePicturePreview(),
+            bitmap -> {
+                if (bitmap != null && getContext() != null) {
+                    issuePhotoPath = ImageHelper.saveBitmap(getContext(), bitmap, "issue");
+                    if (activePreview != null) {
+                        activePreview.setVisibility(View.VISIBLE);
+                        activePreview.setImageBitmap(bitmap);
+                    }
+                }
+            }
+    );
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_list_fab, container, false);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        viewModel = new ViewModelProvider(requireActivity()).get(TenantViewModel.class);
+        session = new SessionManager(requireContext());
+
+        TextView tvEmpty = view.findViewById(R.id.tvEmptyHint);
+        RecyclerView rv = view.findViewById(R.id.rvList);
+
+        IssueAdapter adapter = new IssueAdapter(false, this::showRateDialog);
+        rv.setLayoutManager(new LinearLayoutManager(requireContext()));
+        rv.setAdapter(adapter);
+
+        view.findViewById(R.id.fabAdd).setOnClickListener(v -> showCreateIssueDialog());
+
+        viewModel.getMyContract(session.getUserId()).observe(getViewLifecycleOwner(), c -> myContract = c);
+        viewModel.getMyIssues(session.getUserId()).observe(getViewLifecycleOwner(), list -> {
+            adapter.submitList(list);
+            tvEmpty.setText("Chưa có báo cáo sự cố nào. Bấm + để gửi yêu cầu sửa chữa.");
+            tvEmpty.setVisibility(list == null || list.isEmpty() ? View.VISIBLE : View.GONE);
+        });
+    }
+
+    private void showCreateIssueDialog() {
+        issuePhotoPath = "";
+        View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_create_issue, null);
+        EditText edtTitle = view.findViewById(R.id.edtIssueTitle);
+        EditText edtDesc = view.findViewById(R.id.edtIssueDesc);
+        activePreview = view.findViewById(R.id.imgIssuePreview);
+
+        view.findViewById(R.id.btnTakeIssuePhoto).setOnClickListener(v -> issueCameraLauncher.launch(null));
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Báo cáo sự cố / yêu cầu sửa chữa")
+                .setView(view)
+                .setPositiveButton("Gửi yêu cầu", (d, w) -> {
+                    String title = edtTitle.getText().toString().trim();
+                    String desc = edtDesc.getText().toString().trim();
+                    if (title.isEmpty()) {
+                        Toast.makeText(getContext(), "Vui lòng nhập tiêu đề sự cố", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    int roomId = myContract != null ? myContract.roomId : 0;
+                    String roomName = myContract != null ? myContract.roomName : "Phòng chung";
+
+                    Issue issue = new Issue(
+                            roomId, roomName, session.getUserId(), session.getFullName(),
+                            title, desc, issuePhotoPath, Issue.STATUS_RECEIVED, 0, System.currentTimeMillis()
+                    );
+                    viewModel.createIssue(issue, ok ->
+                            Toast.makeText(getContext(), "Đã gửi báo cáo sự cố tới chủ trọ!", Toast.LENGTH_SHORT).show());
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+    }
+
+    private void showRateDialog(Issue issue) {
+        View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_rate_issue, null);
+        RatingBar ratingBar = view.findViewById(R.id.ratingBar);
+        EditText edtComment = view.findViewById(R.id.edtRatingComment);
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Đánh giá sửa chữa: " + issue.title)
+                .setView(view)
+                .setPositiveButton("Gửi đánh giá", (d, w) -> {
+                    int stars = Math.max(1, Math.round(ratingBar.getRating()));
+                    String cmt = edtComment.getText().toString().trim();
+                    viewModel.rateIssue(issue, stars, cmt, ok ->
+                            Toast.makeText(getContext(), "Cảm ơn bạn đã đánh giá " + stars + " sao!", Toast.LENGTH_SHORT).show());
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+    }
+}
