@@ -42,10 +42,10 @@ public class LandlordViewModel extends AndroidViewModel {
 
     public void saveProperty(Property p, AppRepository.Callback<Boolean> cb) { repo.saveProperty(p, cb); }
     public void saveRoom(Room r, AppRepository.Callback<Boolean> cb) { repo.saveRoom(r, cb); }
-    public void deleteRoom(Room r) { repo.deleteRoom(r); }
+    public void deleteRoom(Room r, AppRepository.Callback<String> cb) { repo.deleteRoom(r, cb); }
 
     public void getAllTenantsSync(AppRepository.Callback<List<User>> cb) { repo.getAllTenantsSync(cb); }
-    public void createContract(Contract c, AppRepository.Callback<Boolean> cb) { repo.createContract(c, cb); }
+    public void createContract(Contract c, AppRepository.Callback<String> cb) { repo.createContract(c, cb); }
     public void terminateContract(Contract c, String note, AppRepository.Callback<Boolean> cb) { repo.terminateContract(c, note, cb); }
 
     public void getActiveContractsSync(AppRepository.Callback<List<Contract>> cb) { repo.getActiveContractsSync(cb); }
@@ -86,11 +86,11 @@ public class LandlordViewModel extends AndroidViewModel {
         repo.getPendingRoomRequestsSync(cb);
     }
 
-    public void approveNewContractRequest(RoomRequest request, Contract c, AppRepository.Callback<Boolean> cb) {
+    public void approveNewContractRequest(RoomRequest request, Contract c, AppRepository.Callback<String> cb) {
         repo.approveNewContractRequest(request, c, cb);
     }
 
-    public void approveTransferRequest(RoomRequest request, Contract c, AppRepository.Callback<Boolean> cb) {
+    public void approveTransferRequest(RoomRequest request, Contract c, AppRepository.Callback<String> cb) {
         repo.approveTransferRequest(request, c, cb);
     }
 

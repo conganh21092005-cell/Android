@@ -46,8 +46,9 @@ public class PdfHelper {
         canvas.drawText("HỢP ĐỒNG THUÊ PHÒNG TRỌ", 170, y, titlePaint);
         y += 36;
 
+        String statusLabel = Contract.STATUS_ACTIVE.equals(contract.status) ? "Đang hiệu lực" : "Đã thanh lý";
         String[] lines = {
-                "Mã hợp đồng: HD-" + contract.id + " (" + contract.status + ")",
+                "Mã hợp đồng: HD-" + contract.id + " (" + statusLabel + ")",
                 "Phòng thuê: " + contract.roomName,
                 "Khách thuê (Bên B): " + contract.tenantName,
                 "Số điện thoại: " + contract.tenantPhone,
@@ -78,13 +79,15 @@ public class PdfHelper {
             if (sig != null) {
                 Bitmap scaled = Bitmap.createScaledBitmap(sig, 220, 100, true);
                 canvas.drawBitmap(scaled, x, y, null);
+                if (scaled != sig) scaled.recycle();
+                sig.recycle();
             }
         } else {
             canvas.drawText("(Đã xác nhận trên ứng dụng Quản Lý Phòng Trọ)", x, y + 25, textPaint);
         }
 
         doc.finishPage(page);
-        saveAndOpenPdf(context, doc, "HopDong_" + contract.roomName + "_" + contract.id + ".pdf");
+        saveAndOpenPdf(context, doc, "HopDong_" + sanitizeFileName(contract.roomName) + "_" + contract.id + ".pdf");
     }
 
     public static void exportAndOpenInvoicePdf(Context context, Invoice invoice) {
@@ -134,7 +137,12 @@ public class PdfHelper {
         }
 
         doc.finishPage(page);
-        saveAndOpenPdf(context, doc, "HoaDon_" + invoice.roomName + "_" + invoice.id + ".pdf");
+        saveAndOpenPdf(context, doc, "HoaDon_" + sanitizeFileName(invoice.roomName) + "_" + invoice.id + ".pdf");
+    }
+
+    private static String sanitizeFileName(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "Phong";
+        return raw.trim().replaceAll("[^a-zA-Z0-9_-]", "_");
     }
 
     private static void saveAndOpenPdf(Context context, PdfDocument doc, String fileName) {

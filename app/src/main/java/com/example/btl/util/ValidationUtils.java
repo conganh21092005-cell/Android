@@ -3,6 +3,9 @@ package com.example.btl.util;
 import android.util.Patterns;
 
 import java.text.Normalizer;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 public final class ValidationUtils {
@@ -85,6 +88,45 @@ public final class ValidationUtils {
         }
         if (!PASSWORD_PATTERN.matcher(pass).matches()) {
             return "Mật khẩu phải gồm từ 6 chữ số trở lên";
+        }
+        return null;
+    }
+
+    public static String validateIsoDate(String raw, String fieldLabel) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty()) {
+            return "Vui lòng nhập " + fieldLabel;
+        }
+        if (!value.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+            return fieldLabel + " phải đúng định dạng yyyy-MM-dd (VD: 2026-12-31)";
+        }
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            sdf.setLenient(false);
+            if (sdf.parse(value) == null) {
+                return fieldLabel + " không hợp lệ";
+            }
+            return null;
+        } catch (Exception e) {
+            return fieldLabel + " không tồn tại trong lịch";
+        }
+    }
+
+    public static String validateDateRange(String startRaw, String endRaw) {
+        String startErr = validateIsoDate(startRaw, "ngày bắt đầu");
+        if (startErr != null) return startErr;
+        String endErr = validateIsoDate(endRaw, "ngày kết thúc");
+        if (endErr != null) return endErr;
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            sdf.setLenient(false);
+            Date start = sdf.parse(startRaw.trim());
+            Date end = sdf.parse(endRaw.trim());
+            if (start != null && end != null && end.before(start)) {
+                return "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu";
+            }
+        } catch (Exception e) {
+            return "Khoảng ngày hợp đồng không hợp lệ";
         }
         return null;
     }

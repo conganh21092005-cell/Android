@@ -35,13 +35,15 @@ public class FormatUtils {
 
     /** Trả về số ngày còn lại đến ngày hết hạn yyyy-MM-dd (so sánh theo ngày lịch, bỏ qua giờ); <= 0 nếu đã đến hoặc qua hạn */
     public static long daysUntil(String isoDate) {
+        if (isoDate == null || isoDate.trim().isEmpty()) return 999;
         try {
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
-            Date target = sdf.parse(isoDate);
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            sdf.setLenient(false);
+            Date target = sdf.parse(isoDate.trim());
             Date today = sdf.parse(todayIso());
             if (target == null || today == null) return 999;
             long diff = target.getTime() - today.getTime();
-            return TimeUnit.MILLISECONDS.toDays(diff);
+            return Math.round(diff / (double) TimeUnit.DAYS.toMillis(1));
         } catch (Exception e) {
             return 999;
         }

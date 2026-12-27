@@ -24,7 +24,6 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
 import com.example.btl.R;
 import com.example.btl.data.entity.Property;
 import com.example.btl.data.entity.Room;
@@ -34,7 +33,6 @@ import com.example.btl.util.SessionManager;
 import com.example.btl.viewmodel.LandlordViewModel;
 import com.google.android.material.chip.ChipGroup;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -54,20 +52,51 @@ public class RoomsFragment extends Fragment {
 
     private Spinner spnProperty;
     private String pendingPhotoPath = "";
+    private View activePreviewContainer;
     private ImageView activePreviewImage;
+    private String activePreviewRoomTitle = "Ảnh phòng";
 
     private final ActivityResultLauncher<Void> cameraLauncher = registerForActivityResult(
             new ActivityResultContracts.TakePicturePreview(),
             bitmap -> {
                 if (bitmap != null && getContext() != null) {
-                    pendingPhotoPath = ImageHelper.saveBitmap(getContext(), bitmap, "asset");
-                    if (activePreviewImage != null) {
-                        activePreviewImage.setVisibility(View.VISIBLE);
-                        activePreviewImage.setImageBitmap(bitmap);
+                    String saved = ImageHelper.saveBitmap(getContext(), bitmap, "room");
+                    if (!saved.isEmpty()) {
+                        pendingPhotoPath = saved;
+                        refreshRoomPhotoPreview();
                     }
                 }
             }
     );
+
+    private final ActivityResultLauncher<String> galleryLauncher = registerForActivityResult(
+            new ActivityResultContracts.GetContent(),
+            uri -> {
+                if (uri != null && getContext() != null) {
+                    String saved = ImageHelper.copyFromUri(getContext(), uri, "room");
+                    if (!saved.isEmpty()) {
+                        pendingPhotoPath = saved;
+                        refreshRoomPhotoPreview();
+                    } else {
+                        Toast.makeText(getContext(), "Không đọc được ảnh đã chọn", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }
+    );
+
+    private void refreshRoomPhotoPreview() {
+        if (activePreviewContainer == null || activePreviewImage == null || getContext() == null) return;
+        if (ImageHelper.hasImage(getContext(), pendingPhotoPath)) {
+            activePreviewContainer.setVisibility(View.VISIBLE);
+            ImageHelper.loadInto(getContext(), pendingPhotoPath, activePreviewImage, R.drawable.bg_room_placeholder);
+            activePreviewImage.setOnClickListener(v ->
+                    ImageHelper.showZoomDialog(requireContext(), activePreviewRoomTitle, pendingPhotoPath));
+        } else {
+            activePreviewContainer.setVisibility(View.GONE);
+            activePreviewImage.setImageDrawable(null);
+            activePreviewImage.setOnClickListener(null);
+        }
+    }
 
     @Nullable
     @Override
@@ -169,27 +198,39 @@ public class RoomsFragment extends Fragment {
         edtWater.setText("25000");
         edtService.setText("150000");
 
-        new AlertDialog.Builder(requireContext())
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setTitle("Thêm khu trọ / tòa nhà")
                 .setView(view)
-                .setPositiveButton("Lưu", (d, w) -> {
-                    String name = edtName.getText().toString().trim();
-                    if (name.isEmpty()) {
-                        Toast.makeText(getContext(), "Vui lòng nhập tên khu trọ", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    int landlordId = new SessionManager(requireContext()).getUserId();
-                    Property p = new Property(
-                            landlordId, name, edtAddr.getText().toString().trim(),
-                            parseDouble(edtElec.getText().toString(), 3500),
-                            parseDouble(edtWater.getText().toString(), 25000),
-                            parseDouble(edtService.getText().toString(), 150000)
-                    );
-                    viewModel.saveProperty(p, ok ->
-                            Toast.makeText(getContext(), "Đã thêm khu trọ " + name, Toast.LENGTH_SHORT).show());
-                })
+                .setPositiveButton("Lưu", null)
                 .setNegativeButton("Hủy", null)
-                .show();
+                .create();
+
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String name = edtName.getText().toString().trim();
+            if (name.isEmpty()) {
+                edtName.setError("Vui lòng nhập tên khu trọ");
+                edtName.requestFocus();
+                return;
+            }
+            double elec = parseDouble(edtElec.getText().toString(), -1);
+            double water = parseDouble(edtWater.getText().toString(), -1);
+            double service = parseDouble(edtService.getText().toString(), -1);
+            if (elec < 0 || water < 0 || service < 0) {
+                Toast.makeText(getContext(), "Giá điện, nước và dịch vụ không được âm!", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            int landlordId = new SessionManager(requireContext()).getUserId();
+            Property p = new Property(
+                    landlordId, name, edtAddr.getText().toString().trim(),
+                    elec, water, service
+            );
+            viewModel.saveProperty(p, ok -> {
+                if (!isAdded()) return;
+                Toast.makeText(getContext(), "Đã thêm khu trọ " + name, Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+            });
+        }));
+        dialog.show();
     }
 
     private void showRoomDialog(@Nullable Room existing) {
@@ -204,9 +245,12 @@ public class RoomsFragment extends Fragment {
         EditText edtPrice = view.findViewById(R.id.edtRoomPrice);
         Spinner spnStatus = view.findViewById(R.id.spnRoomStatus);
         EditText edtAssets = view.findViewById(R.id.edtRoomAssets);
+        View layoutPreview = view.findViewById(R.id.layoutRoomPhotoPreview);
         ImageView imgPreview = view.findViewById(R.id.imgRoomAssetPreview);
 
+        activePreviewContainer = layoutPreview;
         activePreviewImage = imgPreview;
+        activePreviewRoomTitle = existing != null ? "Ảnh phòng " + existing.roomName : "Ảnh phòng mới";
         pendingPhotoPath = (existing != null && existing.assetImagePath != null) ? existing.assetImagePath : "";
 
         List<String> propNames = new ArrayList<>();
@@ -230,48 +274,82 @@ public class RoomsFragment extends Fragment {
             for (int i = 0; i < statusCodes.length; i++) {
                 if (statusCodes[i].equals(existing.status)) spnStatus.setSelection(i);
             }
-            if (!pendingPhotoPath.isEmpty() && new File(pendingPhotoPath).exists()) {
-                imgPreview.setVisibility(View.VISIBLE);
-                Glide.with(requireContext()).load(new File(pendingPhotoPath)).into(imgPreview);
-                imgPreview.setOnClickListener(v -> ImageHelper.showZoomDialog(requireContext(), "Ảnh tài sản " + existing.roomName, pendingPhotoPath));
-            }
         } else {
             edtFloor.setText("1");
             edtPrice.setText("3500000");
         }
+        refreshRoomPhotoPreview();
 
+        view.findViewById(R.id.btnPickRoomPhoto).setOnClickListener(v -> galleryLauncher.launch("image/*"));
         view.findViewById(R.id.btnTakeAssetPhoto).setOnClickListener(v -> cameraLauncher.launch(null));
+        view.findViewById(R.id.btnRemoveRoomPhoto).setOnClickListener(v -> {
+            pendingPhotoPath = "";
+            refreshRoomPhotoPreview();
+        });
 
         AlertDialog.Builder builder = new AlertDialog.Builder(requireContext())
                 .setTitle(existing == null ? "Thêm phòng mới" : "Chi tiết & Sửa phòng " + existing.roomName)
                 .setView(view)
-                .setPositiveButton("Lưu", (d, w) -> {
-                    String name = edtName.getText().toString().trim();
-                    if (name.isEmpty()) {
-                        Toast.makeText(getContext(), "Vui lòng nhập tên phòng", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    Room room = existing != null ? existing : new Room();
-                    room.propertyId = allProperties.get(spnProp.getSelectedItemPosition()).id;
-                    room.roomName = name;
-                    room.floor = (int) parseDouble(edtFloor.getText().toString(), 1);
-                    room.price = parseDouble(edtPrice.getText().toString(), 3000000);
-                    room.status = statusCodes[spnStatus.getSelectedItemPosition()];
-                    room.assetsList = edtAssets.getText().toString().trim();
-                    room.assetImagePath = pendingPhotoPath;
-
-                    viewModel.saveRoom(room, ok ->
-                            Toast.makeText(getContext(), "Đã lưu phòng " + name, Toast.LENGTH_SHORT).show());
-                })
+                .setPositiveButton("Lưu", null)
                 .setNegativeButton("Đóng", null);
 
         if (existing != null) {
-            builder.setNeutralButton("Xóa phòng", (d, w) -> {
-                viewModel.deleteRoom(existing);
-                Toast.makeText(getContext(), "Đã xóa phòng " + existing.roomName, Toast.LENGTH_SHORT).show();
-            });
+            builder.setNeutralButton("Xóa phòng", (d, w) ->
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle("Xác nhận xóa phòng " + existing.roomName)
+                            .setMessage("Bạn chắc chắn muốn xóa phòng " + existing.roomName + "?")
+                            .setPositiveButton("Xóa", (d2, w2) ->
+                                    viewModel.deleteRoom(existing, err -> {
+                                        if (!isAdded()) return;
+                                        if (err != null) {
+                                            Toast.makeText(getContext(), err, Toast.LENGTH_LONG).show();
+                                        } else {
+                                            Toast.makeText(getContext(), "Đã xóa phòng " + existing.roomName, Toast.LENGTH_SHORT).show();
+                                        }
+                                    }))
+                            .setNegativeButton("Hủy", null)
+                            .show());
         }
-        builder.show();
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String name = edtName.getText().toString().trim();
+            if (name.isEmpty()) {
+                edtName.setError("Vui lòng nhập tên phòng");
+                edtName.requestFocus();
+                return;
+            }
+            int floor = (int) parseDouble(edtFloor.getText().toString(), 0);
+            if (floor <= 0) {
+                edtFloor.setError("Tầng phải >= 1");
+                edtFloor.requestFocus();
+                return;
+            }
+            double price = parseDouble(edtPrice.getText().toString(), 0);
+            if (price <= 0) {
+                edtPrice.setError("Giá phòng phải > 0");
+                edtPrice.requestFocus();
+                return;
+            }
+            Room room = existing != null ? existing : new Room();
+            room.propertyId = allProperties.get(spnProp.getSelectedItemPosition()).id;
+            room.roomName = name;
+            room.floor = floor;
+            room.price = price;
+            room.status = statusCodes[spnStatus.getSelectedItemPosition()];
+            room.assetsList = edtAssets.getText().toString().trim();
+            room.assetImagePath = pendingPhotoPath;
+
+            viewModel.saveRoom(room, ok -> {
+                if (!isAdded()) return;
+                Toast.makeText(getContext(), "Đã lưu phòng " + name, Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+            });
+        }));
+        dialog.setOnDismissListener(d -> {
+            activePreviewContainer = null;
+            activePreviewImage = null;
+        });
+        dialog.show();
     }
 
     private double parseDouble(String s, double fallback) {

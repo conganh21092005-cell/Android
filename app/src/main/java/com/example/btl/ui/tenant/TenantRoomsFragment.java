@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -35,7 +36,6 @@ import com.example.btl.util.SessionManager;
 import com.example.btl.viewmodel.TenantViewModel;
 import com.google.android.material.chip.ChipGroup;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -181,14 +181,24 @@ public class TenantRoomsFragment extends Fragment {
         msg.append("\n\nTài sản & tiện nghi:\n")
                 .append(room.assetsList == null || room.assetsList.isEmpty() ? "Chưa cập nhật" : room.assetsList);
 
+        View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_room_detail_photo, null);
+        View layoutPhoto = dialogView.findViewById(R.id.layoutDetailPhotoContainer);
+        ImageView imgPhoto = dialogView.findViewById(R.id.imgDetailRoomPhoto);
+        TextView tvBody = dialogView.findViewById(R.id.tvDetailInfoBody);
+
+        if (ImageHelper.hasImage(requireContext(), room.assetImagePath)) {
+            layoutPhoto.setVisibility(View.VISIBLE);
+            ImageHelper.loadInto(requireContext(), room.assetImagePath, imgPhoto, R.drawable.bg_room_placeholder);
+            imgPhoto.setOnClickListener(v ->
+                    ImageHelper.showZoomDialog(requireContext(), "Ảnh phòng " + room.roomName, room.assetImagePath));
+        } else {
+            layoutPhoto.setVisibility(View.GONE);
+        }
+
         AlertDialog.Builder builder = new AlertDialog.Builder(requireContext())
                 .setTitle("Thông tin phòng " + room.roomName)
+                .setView(dialogView)
                 .setNegativeButton("Đóng", null);
-
-        if (room.assetImagePath != null && !room.assetImagePath.isEmpty() && new File(room.assetImagePath).exists()) {
-            builder.setNeutralButton("Xem ảnh phòng", (d, w) ->
-                    ImageHelper.showZoomDialog(requireContext(), "Ảnh phòng " + room.roomName, room.assetImagePath));
-        }
 
         if (activeContract == null) {
             // Khách mới / chưa thuê phòng
@@ -210,7 +220,7 @@ public class TenantRoomsFragment extends Fragment {
             }
         }
 
-        builder.setMessage(msg.toString());
+        tvBody.setText(msg.toString().trim());
         builder.show();
     }
 
@@ -238,6 +248,7 @@ public class TenantRoomsFragment extends Fragment {
                             System.currentTimeMillis()
                     );
                     viewModel.createRoomRequest(req, err -> {
+                        if (!isAdded()) return;
                         if (err != null) {
                             Toast.makeText(getContext(), err, Toast.LENGTH_LONG).show();
                         } else {
@@ -307,6 +318,7 @@ public class TenantRoomsFragment extends Fragment {
                             System.currentTimeMillis()
                     );
                     viewModel.createRoomRequest(req, err -> {
+                        if (!isAdded()) return;
                         if (err != null) {
                             Toast.makeText(getContext(), err, Toast.LENGTH_LONG).show();
                         } else {

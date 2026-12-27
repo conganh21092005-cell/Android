@@ -79,6 +79,10 @@ public class AppRepository {
         AppDatabase.DB_EXECUTOR.execute(() -> post(cb, dao.getFirstLandlord()));
     }
 
+    public void getUserById(int userId, Callback<User> cb) {
+        AppDatabase.DB_EXECUTOR.execute(() -> post(cb, dao.getUserById(userId)));
+    }
+
     // ===== PROPERTIES =====
     public LiveData<List<Property>> getAllProperties() {
         return dao.getAllProperties();
@@ -109,8 +113,16 @@ public class AppRepository {
         });
     }
 
-    public void deleteRoom(Room room) {
-        AppDatabase.DB_EXECUTOR.execute(() -> dao.deleteRoom(room));
+    public void deleteRoom(Room room, Callback<String> cb) {
+        AppDatabase.DB_EXECUTOR.execute(() -> {
+            Contract active = dao.getActiveContractByRoomSync(room.id);
+            if (active != null) {
+                post(cb, "Không thể xóa phòng " + room.roomName + " vì đang có hợp đồng hiệu lực (khách: " + active.tenantName + "). Hãy thanh lý hợp đồng trước!");
+                return;
+            }
+            dao.deleteRoom(room);
+            post(cb, null);
+        });
     }
 
     // ===== CONTRACTS =====
@@ -126,22 +138,23 @@ public class AppRepository {
         AppDatabase.DB_EXECUTOR.execute(() -> post(cb, dao.getActiveContractsSync()));
     }
 
-    /** Tạo hợp đồng mới, cập nhật họ tên/SĐT khách thuê và đổi trạng thái phòng sang Đang ở (OCCUPIED) */
-    public void createContract(Contract contract, Callback<Boolean> cb) {
+    /** Tạo hợp đồng mới, kiểm tra trùng hợp đồng hiệu lực, cập nhật họ tên/SĐT khách và đổi trạng thái phòng sang Đang ở */
+    public void createContract(Contract contract, Callback<String> cb) {
         AppDatabase.DB_EXECUTOR.execute(() -> {
+            Contract roomActive = dao.getActiveContractByRoomSync(contract.roomId);
+            if (roomActive != null) {
+                post(cb, "Phòng " + contract.roomName + " hiện đang có hợp đồng hiệu lực với " + roomActive.tenantName + "!");
+                return;
+            }
+            Contract tenantActive = dao.getActiveContractByTenantSync(contract.tenantId);
+            if (tenantActive != null) {
+                post(cb, "Khách thuê này hiện đang có hợp đồng ở phòng " + tenantActive.roomName + "! Hãy thanh lý hoặc duyệt chuyển phòng trước.");
+                return;
+            }
             dao.insertContract(contract);
             dao.updateRoomStatus(contract.roomId, Room.STATUS_OCCUPIED);
-            User tenant = dao.getUserById(contract.tenantId);
-            if (tenant != null) {
-                if (contract.tenantName != null && !contract.tenantName.isEmpty()) {
-                    tenant.fullName = contract.tenantName;
-                }
-                if (contract.tenantPhone != null && !contract.tenantPhone.isEmpty()) {
-                    tenant.phone = contract.tenantPhone;
-                }
-                dao.updateUser(tenant);
-            }
-            post(cb, true);
+            syncTenantInfo(contract);
+            post(cb, null);
         });
     }
 
@@ -200,7 +213,7 @@ public class AppRepository {
 
             double electricFee = (eNew - eOld) * electricPrice;
             double waterFee = (wNew - wOld) * waterPrice;
-            double total = contract.rentPrice + electricFee + waterFee + contract.serviceFee + extraFee;
+            double total = Math.max(0, contract.rentPrice + electricFee + waterFee + contract.serviceFee + extraFee);
             String monthLabel = String.format(Locale.getDefault(), "%02d/%d", month, year);
             String note = contract.roomName + " T" + month + " " + year;
 
@@ -304,21 +317,36 @@ public class AppRepository {
         });
     }
 
-    /** Duyệt yêu cầu tạo hợp đồng mới: tạo hợp đồng, đổi phòng sang Đang ở, cập nhật user và duyệt request */
-    public void approveNewContractRequest(RoomRequest request, Contract newContract, Callback<Boolean> cb) {
+    /** Duyệt yêu cầu tạo hợp đồng mới: kiểm tra phòng & khách chưa có HĐ trùng, tạo hợp đồng, đổi phòng sang Đang ở */
+    public void approveNewContractRequest(RoomRequest request, Contract newContract, Callback<String> cb) {
         AppDatabase.DB_EXECUTOR.execute(() -> {
+            Contract roomActive = dao.getActiveContractByRoomSync(newContract.roomId);
+            if (roomActive != null) {
+                post(cb, "Phòng " + newContract.roomName + " hiện đã có hợp đồng hiệu lực với " + roomActive.tenantName + "!");
+                return;
+            }
+            Contract tenantActive = dao.getActiveContractByTenantSync(newContract.tenantId);
+            if (tenantActive != null) {
+                post(cb, "Khách thuê này hiện đã có hợp đồng ở phòng " + tenantActive.roomName + "!");
+                return;
+            }
             dao.insertContract(newContract);
             dao.updateRoomStatus(newContract.roomId, Room.STATUS_OCCUPIED);
             syncTenantInfo(newContract);
             request.status = RoomRequest.STATUS_APPROVED;
             dao.updateRoomRequest(request);
-            post(cb, true);
+            post(cb, null);
         });
     }
 
-    /** Duyệt yêu cầu chuyển phòng: thanh lý hợp đồng cũ (hoàn/mất cọc), trả phòng cũ về Trống, tạo hợp đồng mới */
-    public void approveTransferRequest(RoomRequest request, Contract newContract, Callback<Boolean> cb) {
+    /** Duyệt yêu cầu chuyển phòng: kiểm tra phòng mới chưa bị thuê, thanh lý hợp đồng cũ (hoàn/mất cọc), tạo hợp đồng mới */
+    public void approveTransferRequest(RoomRequest request, Contract newContract, Callback<String> cb) {
         AppDatabase.DB_EXECUTOR.execute(() -> {
+            Contract targetActive = dao.getActiveContractByRoomSync(newContract.roomId);
+            if (targetActive != null) {
+                post(cb, "Phòng đích " + newContract.roomName + " hiện đã có người thuê!");
+                return;
+            }
             Contract oldContract = request.currentContractId > 0
                     ? dao.getContractByIdSync(request.currentContractId)
                     : dao.getActiveContractByTenantSync(request.tenantId);
@@ -336,7 +364,7 @@ public class AppRepository {
             syncTenantInfo(newContract);
             request.status = RoomRequest.STATUS_APPROVED;
             dao.updateRoomRequest(request);
-            post(cb, true);
+            post(cb, null);
         });
     }
 

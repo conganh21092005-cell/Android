@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,6 +21,7 @@ import com.example.btl.R;
 import com.example.btl.data.entity.Contract;
 import com.example.btl.data.entity.RoomRequest;
 import com.example.btl.util.FormatUtils;
+import com.example.btl.util.ImageHelper;
 import com.example.btl.util.NotificationHelper;
 import com.example.btl.util.PdfHelper;
 import com.example.btl.util.SessionManager;
@@ -51,6 +53,8 @@ public class TenantHomeFragment extends Fragment {
         TextView tvRoomTitle = view.findViewById(R.id.tvTenantRoomTitle);
         TextView tvRent = view.findViewById(R.id.tvTenantRent);
         TextView tvBody = view.findViewById(R.id.tvTenantContractBody);
+        View layoutRoomPhoto = view.findViewById(R.id.layoutTenantRoomPhoto);
+        ImageView imgRoomPhoto = view.findViewById(R.id.imgTenantRoomPhoto);
         TextView tvLandlord = view.findViewById(R.id.tvLandlordContact);
         Button btnBrowseRooms = view.findViewById(R.id.btnTenantBrowseRooms);
         Button btnExport = view.findViewById(R.id.btnTenantExportContract);
@@ -65,12 +69,22 @@ public class TenantHomeFragment extends Fragment {
                 ? "Xin chào, " + session.getFullName() + " (" + phone + ")"
                 : "Xin chào, " + session.getFullName());
 
+        viewModel.getUserById(session.getUserId(), freshUser -> {
+            if (!isAdded() || freshUser == null) return;
+            session.saveUser(freshUser);
+            String p = freshUser.phone != null ? freshUser.phone : "";
+            tvGreeting.setText(!p.isEmpty()
+                    ? "Xin chào, " + freshUser.fullName + " (" + p + ")"
+                    : "Xin chào, " + freshUser.fullName);
+        });
+
         viewModel.getMyContract(session.getUserId()).observe(getViewLifecycleOwner(), contract -> {
             activeContract = contract;
             if (contract == null) {
                 tvRoomTitle.setText("Bạn chưa có hợp đồng thuê phòng");
                 tvRent.setText("Hãy xem danh sách phòng và gửi yêu cầu tạo hợp đồng với chủ trọ.");
                 tvBody.setText("Chưa có thông tin hợp đồng. Bạn có thể xem tất cả phòng trọ và chọn phòng trống để gửi yêu cầu thuê.");
+                layoutRoomPhoto.setVisibility(View.GONE);
                 btnBrowseRooms.setVisibility(View.VISIBLE);
                 btnExport.setVisibility(View.GONE);
                 layoutContractActions.setVisibility(View.GONE);
@@ -84,6 +98,7 @@ public class TenantHomeFragment extends Fragment {
             tvRent.setText("Giá thuê: " + FormatUtils.money(contract.rentPrice) + "/tháng");
 
             viewModel.getRoomById(contract.roomId, room -> {
+                if (!isAdded()) return;
                 String assets = (room != null && room.assetsList != null) ? room.assetsList : "Chưa cập nhật";
                 String floor = room != null ? "Tầng " + room.floor : "";
                 String info = "Khu vực: " + contract.roomName + " (" + floor + ")"
@@ -94,6 +109,15 @@ public class TenantHomeFragment extends Fragment {
                         + "\nBiển số xe: " + (contract.licensePlate == null || contract.licensePlate.isEmpty() ? "Không" : contract.licensePlate)
                         + "\n\nTài sản bàn giao:\n" + assets;
                 tvBody.setText(info);
+
+                if (room != null && ImageHelper.hasImage(requireContext(), room.assetImagePath)) {
+                    layoutRoomPhoto.setVisibility(View.VISIBLE);
+                    ImageHelper.loadInto(requireContext(), room.assetImagePath, imgRoomPhoto, R.drawable.bg_room_placeholder);
+                    imgRoomPhoto.setOnClickListener(v ->
+                            ImageHelper.showZoomDialog(requireContext(), "Ảnh phòng " + contract.roomName, room.assetImagePath));
+                } else {
+                    layoutRoomPhoto.setVisibility(View.GONE);
+                }
             });
         });
 
@@ -127,12 +151,11 @@ public class TenantHomeFragment extends Fragment {
         });
 
         viewModel.getLandlordInfo(landlord -> {
-            if (landlord != null) {
-                tvLandlord.setText("Chủ trọ: " + landlord.fullName
-                        + "\nSố điện thoại: " + landlord.phone
-                        + "\nNgân hàng nhận tiền: " + landlord.bankId + " - STK: " + landlord.bankAccount
-                        + "\nChủ tài khoản: " + landlord.bankAccountName);
-            }
+            if (!isAdded() || landlord == null) return;
+            tvLandlord.setText("Chủ trọ: " + landlord.fullName
+                    + "\nSố điện thoại: " + landlord.phone
+                    + "\nNgân hàng nhận tiền: " + landlord.bankId + " - STK: " + landlord.bankAccount
+                    + "\nChủ tài khoản: " + landlord.bankAccountName);
         });
 
         btnBrowseRooms.setOnClickListener(v -> {
@@ -203,6 +226,7 @@ public class TenantHomeFragment extends Fragment {
                             System.currentTimeMillis()
                     );
                     viewModel.createRoomRequest(req, err -> {
+                        if (!isAdded()) return;
                         if (err != null) {
                             Toast.makeText(getContext(), err, Toast.LENGTH_LONG).show();
                         } else {

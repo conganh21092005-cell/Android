@@ -85,6 +85,7 @@ public class LandlordIssuesFragment extends Fragment {
                 : Issue.STATUS_COMPLETED;
         issue.status = nextStatus;
         viewModel.updateIssue(issue, ok -> {
+            if (!isAdded()) return;
             String label = FormatUtils.issueStatusLabel(nextStatus);
             Toast.makeText(getContext(), "Đã cập nhật trạng thái: " + label, Toast.LENGTH_SHORT).show();
             NotificationHelper.send(requireContext(),
@@ -98,23 +99,34 @@ public class LandlordIssuesFragment extends Fragment {
         EditText edtTitle = view.findViewById(R.id.edtAnnouncementTitle);
         EditText edtContent = view.findViewById(R.id.edtAnnouncementContent);
 
-        new AlertDialog.Builder(requireContext())
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setTitle("Đăng bảng tin khu trọ")
                 .setView(view)
-                .setPositiveButton("Đăng ngay", (d, w) -> {
-                    String title = edtTitle.getText().toString().trim();
-                    String content = edtContent.getText().toString().trim();
-                    if (title.isEmpty() || content.isEmpty()) {
-                        Toast.makeText(getContext(), "Vui lòng nhập tiêu đề và nội dung", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    Announcement a = new Announcement(1, title, content, System.currentTimeMillis());
-                    viewModel.createAnnouncement(a, ok -> {
-                        Toast.makeText(getContext(), "Đã đăng bảng tin!", Toast.LENGTH_SHORT).show();
-                        NotificationHelper.send(requireContext(), "Thông báo khu trọ: " + title, content);
-                    });
-                })
+                .setPositiveButton("Đăng ngay", null)
                 .setNegativeButton("Hủy", null)
-                .show();
+                .create();
+
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String title = edtTitle.getText().toString().trim();
+            String content = edtContent.getText().toString().trim();
+            if (title.isEmpty()) {
+                edtTitle.setError("Vui lòng nhập tiêu đề");
+                edtTitle.requestFocus();
+                return;
+            }
+            if (content.isEmpty()) {
+                edtContent.setError("Vui lòng nhập nội dung");
+                edtContent.requestFocus();
+                return;
+            }
+            Announcement a = new Announcement(1, title, content, System.currentTimeMillis());
+            viewModel.createAnnouncement(a, ok -> {
+                if (!isAdded()) return;
+                Toast.makeText(getContext(), "Đã đăng bảng tin!", Toast.LENGTH_SHORT).show();
+                NotificationHelper.send(requireContext(), "Thông báo khu trọ: " + title, content);
+                dialog.dismiss();
+            });
+        }));
+        dialog.show();
     }
 }

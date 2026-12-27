@@ -32,7 +32,6 @@ import com.example.btl.util.PdfHelper;
 import com.example.btl.viewmodel.LandlordViewModel;
 import com.google.android.material.chip.ChipGroup;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -85,8 +84,10 @@ public class InvoicesFragment extends Fragment {
                         .setTitle("Xác nhận đã thu tiền")
                         .setMessage("Đánh dấu hóa đơn phòng " + invoice.roomName + " (" + FormatUtils.money(invoice.totalAmount) + ") là ĐÃ THANH TOÁN?")
                         .setPositiveButton("Xác nhận", (d, w) ->
-                                viewModel.markInvoicePaid(invoice.id, ok ->
-                                        Toast.makeText(getContext(), "Đã xác nhận thu tiền!", Toast.LENGTH_SHORT).show()))
+                                viewModel.markInvoicePaid(invoice.id, ok -> {
+                                    if (!isAdded()) return;
+                                    Toast.makeText(getContext(), "Đã xác nhận thu tiền!", Toast.LENGTH_SHORT).show();
+                                }))
                         .setNegativeButton("Hủy", null)
                         .show();
             }
@@ -98,8 +99,7 @@ public class InvoicesFragment extends Fragment {
 
             @Override
             public void onCardClick(Invoice invoice) {
-                if (invoice.meterPhotoPath != null && !invoice.meterPhotoPath.isEmpty()
-                        && new File(invoice.meterPhotoPath).exists()) {
+                if (ImageHelper.hasImage(requireContext(), invoice.meterPhotoPath)) {
                     ImageHelper.showZoomDialog(requireContext(), "Ảnh công tơ " + invoice.roomName + " (" + invoice.month + ")", invoice.meterPhotoPath);
                 } else {
                     Toast.makeText(getContext(), "Hóa đơn này chưa có ảnh công tơ đính kèm.", Toast.LENGTH_SHORT).show();
@@ -157,6 +157,7 @@ public class InvoicesFragment extends Fragment {
 
     private void openCreateInvoiceDialog() {
         viewModel.getActiveContractsSync(contracts -> {
+            if (!isAdded()) return;
             if (contracts == null || contracts.isEmpty()) {
                 Toast.makeText(getContext(), "Chưa có hợp đồng nào đang hoạt động!", Toast.LENGTH_SHORT).show();
                 return;
@@ -192,6 +193,7 @@ public class InvoicesFragment extends Fragment {
             public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
                 Contract c = contracts.get(pos);
                 viewModel.getLatestReading(c.roomId, reading -> {
+                    if (!isAdded()) return;
                     if (reading != null) {
                         edtEOld.setText(String.valueOf(reading.eNew));
                         edtWOld.setText(String.valueOf(reading.wNew));
@@ -215,13 +217,28 @@ public class InvoicesFragment extends Fragment {
 
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             Contract c = contracts.get(spnContract.getSelectedItemPosition());
-            int month = parseInt(edtMonth.getText().toString(), 1);
-            int year = parseInt(edtYear.getText().toString(), 2026);
-            int eOld = parseInt(edtEOld.getText().toString(), 0);
+            int month = parseInt(edtMonth.getText().toString(), -1);
+            int year = parseInt(edtYear.getText().toString(), -1);
+            int eOld = parseInt(edtEOld.getText().toString(), -1);
             int eNew = parseInt(edtENew.getText().toString(), -1);
-            int wOld = parseInt(edtWOld.getText().toString(), 0);
+            int wOld = parseInt(edtWOld.getText().toString(), -1);
             int wNew = parseInt(edtWNew.getText().toString(), -1);
             double extra = parseDouble(edtExtra.getText().toString(), 0);
+
+            if (month < 1 || month > 12) {
+                edtMonth.setError("Tháng phải từ 1 đến 12");
+                edtMonth.requestFocus();
+                return;
+            }
+            if (year < 2000 || year > 2100) {
+                edtYear.setError("Năm không hợp lệ");
+                edtYear.requestFocus();
+                return;
+            }
+            if (eOld < 0 || eNew < 0 || wOld < 0 || wNew < 0) {
+                Toast.makeText(getContext(), "Vui lòng nhập đầy đủ chỉ số điện và nước (không âm)!", Toast.LENGTH_LONG).show();
+                return;
+            }
 
             // Kiểm tra chỉ số mới nhỏ hơn chỉ số cũ
             if (eNew < eOld || wNew < wOld) {
@@ -247,12 +264,14 @@ public class InvoicesFragment extends Fragment {
                 dialog.dismiss();
             }
         }));
+        dialog.setOnDismissListener(d -> activeMeterPreview = null);
         dialog.show();
     }
 
     private void saveInvoice(Contract c, int month, int year, int eOld, int eNew,
                              int wOld, int wNew, double extra) {
         viewModel.createReadingAndInvoice(c, month, year, eOld, eNew, wOld, wNew, extra, meterPhotoPath, inv -> {
+            if (!isAdded()) return;
             Toast.makeText(getContext(), "Đã lập hóa đơn " + inv.roomName + ": " + FormatUtils.money(inv.totalAmount), Toast.LENGTH_LONG).show();
             NotificationHelper.send(requireContext(),
                     "Hóa đơn mới - " + inv.roomName,

@@ -38,7 +38,7 @@ import java.util.concurrent.Executors;
                 Announcement.class,
                 RoomRequest.class
         },
-        version = 4,
+        version = 5,
         exportSchema = false
 )
 public abstract class AppDatabase extends RoomDatabase {
@@ -87,6 +87,18 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    private static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("UPDATE rooms SET assetImagePath = 'drawable://sample_room_1' WHERE roomName = 'P101' AND (assetImagePath IS NULL OR assetImagePath = '')");
+            db.execSQL("UPDATE rooms SET assetImagePath = 'drawable://sample_room_2' WHERE roomName = 'P102' AND (assetImagePath IS NULL OR assetImagePath = '')");
+            db.execSQL("UPDATE rooms SET assetImagePath = 'drawable://sample_room_3' WHERE roomName = 'P103' AND (assetImagePath IS NULL OR assetImagePath = '')");
+            db.execSQL("UPDATE rooms SET assetImagePath = 'drawable://sample_room_4' WHERE roomName = 'P201' AND (assetImagePath IS NULL OR assetImagePath = '')");
+            db.execSQL("UPDATE rooms SET assetImagePath = 'drawable://sample_room_5' WHERE roomName = 'P202' AND (assetImagePath IS NULL OR assetImagePath = '')");
+            db.execSQL("UPDATE rooms SET assetImagePath = 'drawable://sample_room_6' WHERE roomName = 'P301' AND (assetImagePath IS NULL OR assetImagePath = '')");
+        }
+    };
+
     public static AppDatabase getInstance(Context context) {
         if (INSTANCE == null) {
             synchronized (AppDatabase.class) {
@@ -96,7 +108,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     AppDatabase.class,
                                     "quan_ly_phong_tro.db"
                             )
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                             .fallbackToDestructiveMigration(true)
                             .build();
                     DB_EXECUTOR.execute(() -> seedIfEmpty(INSTANCE.appDao()));
@@ -141,19 +153,36 @@ public abstract class AppDatabase extends RoomDatabase {
                 "45 Xuân Thủy, Cầu Giấy, Hà Nội", 3800, 28000, 150000
         ));
 
-        // 3. Tạo 6 Phòng đủ cả 4 trạng thái màu
-        int r101 = (int) dao.insertRoom(new Room(prop1Id, "P101", 1, 3500000,
-                Room.STATUS_OCCUPIED, "Điều hòa (1 - Tốt), Tủ lạnh (1 - Tốt), Giường tủ (1 - Tốt), Bình nóng lạnh (1 - Tốt)"));
-        int r102 = (int) dao.insertRoom(new Room(prop1Id, "P102", 1, 3200000,
-                Room.STATUS_OCCUPIED, "Điều hòa (1 - Tốt), Giường (1 - Tốt), Bàn học (1 - Khá)"));
-        dao.insertRoom(new Room(prop1Id, "P103", 1, 3000000,
-                Room.STATUS_AVAILABLE, "Điều hòa (1 - Mới), Giường (1 - Mới), Tủ quần áo (1 - Mới)"));
-        int r201 = (int) dao.insertRoom(new Room(prop1Id, "P201", 2, 3800000,
-                Room.STATUS_OCCUPIED, "Điều hòa (1 - Tốt), Tủ lạnh (1 - Tốt), Máy giặt chung, Giường (1 - Tốt)"));
-        dao.insertRoom(new Room(prop1Id, "P202", 2, 3500000,
-                Room.STATUS_DEPOSITED, "Điều hòa (1 - Tốt), Giường (1 - Tốt), Tủ quần áo (1 - Tốt)"));
-        dao.insertRoom(new Room(prop2Id, "P301", 3, 3300000,
-                Room.STATUS_MAINTENANCE, "Điều hòa (1 - Đang bảo dưỡng), Giường (1 - Tốt)"));
+        // 3. Tạo 6 Phòng đủ cả 4 trạng thái màu, mỗi phòng 1 ảnh thực tế riêng
+        Room room101 = new Room(prop1Id, "P101", 1, 3500000,
+                Room.STATUS_OCCUPIED, "Điều hòa (1 - Tốt), Tủ lạnh (1 - Tốt), Giường tủ (1 - Tốt), Bình nóng lạnh (1 - Tốt)");
+        room101.assetImagePath = "drawable://sample_room_1";
+        int r101 = (int) dao.insertRoom(room101);
+
+        Room room102 = new Room(prop1Id, "P102", 1, 3200000,
+                Room.STATUS_OCCUPIED, "Điều hòa (1 - Tốt), Giường (1 - Tốt), Bàn học (1 - Khá)");
+        room102.assetImagePath = "drawable://sample_room_2";
+        int r102 = (int) dao.insertRoom(room102);
+
+        Room room103 = new Room(prop1Id, "P103", 1, 3000000,
+                Room.STATUS_AVAILABLE, "Điều hòa (1 - Mới), Giường (1 - Mới), Tủ quần áo (1 - Mới)");
+        room103.assetImagePath = "drawable://sample_room_3";
+        dao.insertRoom(room103);
+
+        Room room201 = new Room(prop1Id, "P201", 2, 3800000,
+                Room.STATUS_OCCUPIED, "Điều hòa (1 - Tốt), Tủ lạnh (1 - Tốt), Máy giặt chung, Giường (1 - Tốt)");
+        room201.assetImagePath = "drawable://sample_room_4";
+        int r201 = (int) dao.insertRoom(room201);
+
+        Room room202 = new Room(prop1Id, "P202", 2, 3500000,
+                Room.STATUS_DEPOSITED, "Điều hòa (1 - Tốt), Giường (1 - Tốt), Tủ quần áo (1 - Tốt)");
+        room202.assetImagePath = "drawable://sample_room_5";
+        dao.insertRoom(room202);
+
+        Room room301 = new Room(prop2Id, "P301", 3, 3300000,
+                Room.STATUS_MAINTENANCE, "Điều hòa (1 - Đang bảo dưỡng), Giường (1 - Tốt)");
+        room301.assetImagePath = "drawable://sample_room_6";
+        dao.insertRoom(room301);
 
         // 4. Tạo 3 Hợp đồng (trong đó P102 sắp hết hạn sau 15 ngày để demo cảnh báo 30 ngày)
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());

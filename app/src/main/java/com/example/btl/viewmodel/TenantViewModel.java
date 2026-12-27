@@ -57,6 +57,10 @@ public class TenantViewModel extends AndroidViewModel {
         repo.getFirstLandlord(cb);
     }
 
+    public void getUserById(int userId, AppRepository.Callback<User> cb) {
+        repo.getUserById(userId, cb);
+    }
+
     public LiveData<List<Invoice>> getMyInvoices(int tenantId) {
         return repo.getInvoicesByTenant(tenantId);
     }

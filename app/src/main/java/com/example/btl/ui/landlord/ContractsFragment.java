@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -225,6 +226,7 @@ public class ContractsFragment extends Fragment {
                             + "\n\nXác nhận thanh lý hợp đồng và chuyển phòng " + req.currentRoomName + " về Trống?")
                     .setPositiveButton("Xác nhận duyệt", (d, w) ->
                             viewModel.approveLeaveRequest(req, resultNote -> {
+                                if (!isAdded()) return;
                                 Toast.makeText(getContext(), resultNote, Toast.LENGTH_LONG).show();
                                 NotificationHelper.send(requireContext(),
                                         "Đã duyệt rời phòng " + req.currentRoomName,
@@ -240,8 +242,10 @@ public class ContractsFragment extends Fragment {
                 .setTitle("Từ chối yêu cầu")
                 .setMessage("Bạn chắc chắn muốn từ chối yêu cầu của khách " + req.tenantName + "?")
                 .setPositiveButton("Từ chối", (d, w) ->
-                        viewModel.rejectRoomRequest(req, ok ->
-                                Toast.makeText(getContext(), "Đã từ chối yêu cầu", Toast.LENGTH_SHORT).show()))
+                        viewModel.rejectRoomRequest(req, ok -> {
+                            if (!isAdded()) return;
+                            Toast.makeText(getContext(), "Đã từ chối yêu cầu", Toast.LENGTH_SHORT).show();
+                        }))
                 .setNegativeButton("Hủy", null)
                 .show();
     }
@@ -282,12 +286,19 @@ public class ContractsFragment extends Fragment {
 
         List<String> roomNames = new ArrayList<>();
         int preselectRoomIdx = 0;
+        boolean targetRoomAvailable = false;
         for (int i = 0; i < availableRooms.size(); i++) {
             Room r = availableRooms.get(i);
             roomNames.add(r.roomName + " (" + FormatUtils.money(r.price) + ")");
             if (pendingRequest != null && r.id == pendingRequest.targetRoomId) {
                 preselectRoomIdx = i;
+                targetRoomAvailable = true;
             }
+        }
+        if (pendingRequest != null && !targetRoomAvailable) {
+            Toast.makeText(getContext(),
+                    "Lưu ý: Phòng " + pendingRequest.targetRoomName + " hiện không còn trống. Bạn có thể chọn phòng trống khác hoặc từ chối yêu cầu.",
+                    Toast.LENGTH_LONG).show();
         }
         spnRoom.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, roomNames));
 
@@ -371,9 +382,16 @@ public class ContractsFragment extends Fragment {
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String tenantName = ValidationUtils.normalizeVietnameseName(edtTenantName.getText().toString());
             String tenantPhone = edtTenantPhone.getText().toString().trim();
+            String startDate = edtStart.getText().toString().trim();
+            String endDate = edtEnd.getText().toString().trim();
 
             edtTenantName.setError(null);
             edtTenantPhone.setError(null);
+            edtStart.setError(null);
+            edtEnd.setError(null);
+            edtRent.setError(null);
+            edtDeposit.setError(null);
+            edtService.setError(null);
 
             EditText firstInvalid = null;
             String firstErrorMsg = null;
@@ -394,6 +412,48 @@ public class ContractsFragment extends Fragment {
                 }
             }
 
+            String dateErr = ValidationUtils.validateDateRange(startDate, endDate);
+            if (dateErr != null) {
+                if (dateErr.toLowerCase().contains("bắt đầu")) {
+                    edtStart.setError(dateErr);
+                    if (firstInvalid == null) {
+                        firstInvalid = edtStart;
+                        firstErrorMsg = dateErr;
+                    }
+                } else {
+                    edtEnd.setError(dateErr);
+                    if (firstInvalid == null) {
+                        firstInvalid = edtEnd;
+                        firstErrorMsg = dateErr;
+                    }
+                }
+            }
+
+            double rentPrice = parseDouble(edtRent.getText().toString(), -1);
+            double deposit = parseDouble(edtDeposit.getText().toString(), -1);
+            double serviceFee = parseDouble(edtService.getText().toString(), -1);
+            if (rentPrice <= 0) {
+                edtRent.setError("Tiền phòng phải > 0");
+                if (firstInvalid == null) {
+                    firstInvalid = edtRent;
+                    firstErrorMsg = "Tiền phòng phải lớn hơn 0";
+                }
+            }
+            if (deposit < 0) {
+                edtDeposit.setError("Tiền cọc không được âm");
+                if (firstInvalid == null) {
+                    firstInvalid = edtDeposit;
+                    firstErrorMsg = "Tiền đặt cọc không được âm";
+                }
+            }
+            if (serviceFee < 0) {
+                edtService.setError("Phí dịch vụ không được âm");
+                if (firstInvalid == null) {
+                    firstInvalid = edtService;
+                    firstErrorMsg = "Phí dịch vụ không được âm";
+                }
+            }
+
             if (firstInvalid != null) {
                 firstInvalid.requestFocus();
                 Toast.makeText(getContext(), firstErrorMsg, Toast.LENGTH_LONG).show();
@@ -407,17 +467,18 @@ public class ContractsFragment extends Fragment {
             Bitmap sigBmp = signatureView.exportBitmap();
             if (sigBmp != null) {
                 sigPath = ImageHelper.saveBitmap(requireContext(), sigBmp, "sig_" + room.roomName);
+                sigBmp.recycle();
             }
 
             Contract c = new Contract(
                     room.id, room.roomName, tenant.id, tenantName, tenantPhone,
                     edtRoommates.getText().toString().trim(),
                     edtPlate.getText().toString().trim(),
-                    edtStart.getText().toString().trim(),
-                    edtEnd.getText().toString().trim(),
-                    parseDouble(edtRent.getText().toString(), room.price),
-                    parseDouble(edtDeposit.getText().toString(), room.price),
-                    parseDouble(edtService.getText().toString(), 150000),
+                    startDate,
+                    endDate,
+                    rentPrice,
+                    deposit,
+                    serviceFee,
                     Contract.STATUS_ACTIVE
             );
             c.cccdFrontPath = cccdFrontPath;
@@ -425,7 +486,12 @@ public class ContractsFragment extends Fragment {
             c.signaturePath = sigPath;
 
             if (pendingRequest != null && RoomRequest.TYPE_TRANSFER.equals(pendingRequest.type)) {
-                viewModel.approveTransferRequest(pendingRequest, c, ok -> {
+                viewModel.approveTransferRequest(pendingRequest, c, err -> {
+                    if (!isAdded()) return;
+                    if (err != null) {
+                        Toast.makeText(getContext(), err, Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     Toast.makeText(getContext(), "Đã duyệt chuyển phòng sang " + room.roomName, Toast.LENGTH_LONG).show();
                     NotificationHelper.send(requireContext(),
                             "Chuyển phòng thành công",
@@ -433,7 +499,12 @@ public class ContractsFragment extends Fragment {
                     dialog.dismiss();
                 });
             } else if (pendingRequest != null) {
-                viewModel.approveNewContractRequest(pendingRequest, c, ok -> {
+                viewModel.approveNewContractRequest(pendingRequest, c, err -> {
+                    if (!isAdded()) return;
+                    if (err != null) {
+                        Toast.makeText(getContext(), err, Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     Toast.makeText(getContext(), "Đã lập hợp đồng phòng " + room.roomName + " cho " + tenantName, Toast.LENGTH_LONG).show();
                     NotificationHelper.send(requireContext(),
                             "Hợp đồng mới đã được tạo",
@@ -441,13 +512,18 @@ public class ContractsFragment extends Fragment {
                     dialog.dismiss();
                 });
             } else {
-                viewModel.createContract(c, ok -> {
+                viewModel.createContract(c, err -> {
+                    if (!isAdded()) return;
+                    if (err != null) {
+                        Toast.makeText(getContext(), err, Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     Toast.makeText(getContext(), "Đã lập hợp đồng phòng " + room.roomName, Toast.LENGTH_SHORT).show();
                     dialog.dismiss();
                 });
             }
         }));
-
+        dialog.setOnDismissListener(d -> activeCccdStatusTv = null);
         dialog.show();
     }
 
@@ -468,8 +544,10 @@ public class ContractsFragment extends Fragment {
                         : "⚠ Trước hạn hợp đồng → Mất tiền cọc: " + FormatUtils.money(c.deposit)))
                 .setView(view)
                 .setPositiveButton("Xác nhận thanh lý", (d, w) ->
-                        viewModel.terminateContract(c, edtNote.getText().toString().trim(), ok ->
-                                Toast.makeText(getContext(), "Đã thanh lý hợp đồng phòng " + c.roomName, Toast.LENGTH_SHORT).show()))
+                        viewModel.terminateContract(c, edtNote.getText().toString().trim(), ok -> {
+                            if (!isAdded()) return;
+                            Toast.makeText(getContext(), "Đã thanh lý hợp đồng phòng " + c.roomName, Toast.LENGTH_SHORT).show();
+                        }))
                 .setNegativeButton("Hủy", null)
                 .show();
     }
@@ -485,9 +563,35 @@ public class ContractsFragment extends Fragment {
                 + "\nPhí dịch vụ: " + FormatUtils.money(c.serviceFee)
                 + (c.liquidationNote != null && !c.liquidationNote.isEmpty() ? "\nThanh lý: " + c.liquidationNote : "");
 
+        Room matchingRoom = null;
+        for (Room r : allRooms) {
+            if (r.id == c.roomId) {
+                matchingRoom = r;
+                break;
+            }
+        }
+
+        View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_room_detail_photo, null);
+        View layoutPhoto = dialogView.findViewById(R.id.layoutDetailPhotoContainer);
+        TextView tvPhotoLabel = dialogView.findViewById(R.id.tvDetailPhotoLabel);
+        ImageView imgPhoto = dialogView.findViewById(R.id.imgDetailRoomPhoto);
+        TextView tvBody = dialogView.findViewById(R.id.tvDetailInfoBody);
+        tvBody.setText(msg);
+
+        if (matchingRoom != null && ImageHelper.hasImage(requireContext(), matchingRoom.assetImagePath)) {
+            final String photoPath = matchingRoom.assetImagePath;
+            layoutPhoto.setVisibility(View.VISIBLE);
+            tvPhotoLabel.setText("Ảnh phòng " + c.roomName + " (chạm để phóng to):");
+            ImageHelper.loadInto(requireContext(), photoPath, imgPhoto, R.drawable.bg_room_placeholder);
+            imgPhoto.setOnClickListener(v ->
+                    ImageHelper.showZoomDialog(requireContext(), "Ảnh phòng " + c.roomName, photoPath));
+        } else {
+            layoutPhoto.setVisibility(View.GONE);
+        }
+
         AlertDialog.Builder b = new AlertDialog.Builder(requireContext())
                 .setTitle("Chi tiết hợp đồng HD-" + c.id)
-                .setMessage(msg)
+                .setView(dialogView)
                 .setPositiveButton("Xuất PDF", (d, w) -> PdfHelper.exportAndOpenContractPdf(requireContext(), c))
                 .setNegativeButton("Đóng", null);
 

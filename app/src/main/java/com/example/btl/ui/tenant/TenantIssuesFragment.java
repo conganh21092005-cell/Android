@@ -91,28 +91,36 @@ public class TenantIssuesFragment extends Fragment {
 
         view.findViewById(R.id.btnTakeIssuePhoto).setOnClickListener(v -> issueCameraLauncher.launch(null));
 
-        new AlertDialog.Builder(requireContext())
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setTitle("Báo cáo sự cố / yêu cầu sửa chữa")
                 .setView(view)
-                .setPositiveButton("Gửi yêu cầu", (d, w) -> {
-                    String title = edtTitle.getText().toString().trim();
-                    String desc = edtDesc.getText().toString().trim();
-                    if (title.isEmpty()) {
-                        Toast.makeText(getContext(), "Vui lòng nhập tiêu đề sự cố", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    int roomId = myContract != null ? myContract.roomId : 0;
-                    String roomName = myContract != null ? myContract.roomName : "Phòng chung";
-
-                    Issue issue = new Issue(
-                            roomId, roomName, session.getUserId(), session.getFullName(),
-                            title, desc, issuePhotoPath, Issue.STATUS_RECEIVED, 0, System.currentTimeMillis()
-                    );
-                    viewModel.createIssue(issue, ok ->
-                            Toast.makeText(getContext(), "Đã gửi báo cáo sự cố tới chủ trọ!", Toast.LENGTH_SHORT).show());
-                })
+                .setPositiveButton("Gửi yêu cầu", null)
                 .setNegativeButton("Hủy", null)
-                .show();
+                .create();
+
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String title = edtTitle.getText().toString().trim();
+            String desc = edtDesc.getText().toString().trim();
+            if (title.isEmpty()) {
+                edtTitle.setError("Vui lòng nhập tiêu đề sự cố");
+                edtTitle.requestFocus();
+                return;
+            }
+            int roomId = myContract != null ? myContract.roomId : 0;
+            String roomName = myContract != null ? myContract.roomName : "Phòng chung";
+
+            Issue issue = new Issue(
+                    roomId, roomName, session.getUserId(), session.getFullName(),
+                    title, desc, issuePhotoPath, Issue.STATUS_RECEIVED, 0, System.currentTimeMillis()
+            );
+            viewModel.createIssue(issue, ok -> {
+                if (!isAdded()) return;
+                Toast.makeText(getContext(), "Đã gửi báo cáo sự cố tới chủ trọ!", Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+            });
+        }));
+        dialog.setOnDismissListener(d -> activePreview = null);
+        dialog.show();
     }
 
     private void showRateDialog(Issue issue) {
@@ -126,8 +134,10 @@ public class TenantIssuesFragment extends Fragment {
                 .setPositiveButton("Gửi đánh giá", (d, w) -> {
                     int stars = Math.max(1, Math.round(ratingBar.getRating()));
                     String cmt = edtComment.getText().toString().trim();
-                    viewModel.rateIssue(issue, stars, cmt, ok ->
-                            Toast.makeText(getContext(), "Cảm ơn bạn đã đánh giá " + stars + " sao!", Toast.LENGTH_SHORT).show());
+                    viewModel.rateIssue(issue, stars, cmt, ok -> {
+                        if (!isAdded()) return;
+                        Toast.makeText(getContext(), "Cảm ơn bạn đã đánh giá " + stars + " sao!", Toast.LENGTH_SHORT).show();
+                    });
                 })
                 .setNegativeButton("Hủy", null)
                 .show();

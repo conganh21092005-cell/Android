@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -12,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.btl.R;
 import com.example.btl.data.entity.Room;
 import com.example.btl.util.FormatUtils;
+import com.example.btl.util.ImageHelper;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
@@ -53,6 +55,7 @@ public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.VH> {
 
         h.card.setStrokeColor(color);
         h.card.setCardBackgroundColor(bgColor);
+        ImageHelper.loadInto(ctx, r.assetImagePath, h.imgThumb, R.drawable.bg_room_placeholder);
         h.tvName.setText(r.roomName);
         h.tvFloor.setText("Tầng " + r.floor);
         h.tvStatus.setText(FormatUtils.roomStatusLabel(r.status));
@@ -70,11 +73,13 @@ public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.VH> {
 
     static class VH extends RecyclerView.ViewHolder {
         MaterialCardView card;
+        ImageView imgThumb;
         TextView tvName, tvFloor, tvStatus, tvPrice, tvAssets;
 
         VH(View v) {
             super(v);
             card = v.findViewById(R.id.cardRoom);
+            imgThumb = v.findViewById(R.id.imgRoomThumb);
             tvName = v.findViewById(R.id.tvRoomName);
             tvFloor = v.findViewById(R.id.tvRoomFloor);
             tvStatus = v.findViewById(R.id.tvRoomStatus);

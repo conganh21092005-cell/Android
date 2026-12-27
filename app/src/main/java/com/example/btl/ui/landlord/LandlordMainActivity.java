@@ -5,6 +5,10 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -32,6 +36,13 @@ public class LandlordMainActivity extends AppCompatActivity {
         LandlordViewModel viewModel = new ViewModelProvider(this).get(LandlordViewModel.class);
 
         toolbar = findViewById(R.id.toolbar);
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                .setAppearanceLightStatusBars(false);
+        ViewCompat.setOnApplyWindowInsetsListener(toolbar, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.statusBars());
+            v.setPadding(v.getPaddingLeft(), bars.top, v.getPaddingRight(), v.getPaddingBottom());
+            return insets;
+        });
         toolbar.setTitle("Chủ trọ: " + session.getFullName());
         toolbar.inflateMenu(R.menu.menu_top_logout);
         toolbar.setOnMenuItemClickListener(item -> {

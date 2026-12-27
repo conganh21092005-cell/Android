@@ -145,6 +145,7 @@ public class StatsFragment extends Fragment {
         barChart.getXAxis().setCenterAxisLabels(true);
         barChart.getXAxis().setAxisMinimum(0f);
         barChart.getXAxis().setAxisMaximum(labels.size());
+        barChart.getXAxis().setLabelCount(labels.size());
         barChart.groupBars(0f, 0.2f, 0.05f);
         barChart.getDescription().setEnabled(false);
         barChart.animateY(500);
@@ -152,7 +153,11 @@ public class StatsFragment extends Fragment {
     }
 
     private void updateOccupancyChart(List<Room> rooms) {
-        if (rooms == null || rooms.isEmpty()) return;
+        if (rooms == null || rooms.isEmpty()) {
+            tvOccupancy.setText("0% (0/0)");
+            pieChart.clear();
+            return;
+        }
         int occupied = 0, available = 0, deposited = 0, maint = 0;
         for (Room r : rooms) {
             if (Room.STATUS_OCCUPIED.equals(r.status)) occupied++;
@@ -183,7 +188,10 @@ public class StatsFragment extends Fragment {
     }
 
     private void updateUtilityChart(List<UtilityReading> readings) {
-        if (readings == null || readings.isEmpty()) return;
+        if (readings == null || readings.isEmpty()) {
+            lineChart.clear();
+            return;
+        }
         Map<String, Integer> elecByMonth = new LinkedHashMap<>();
         Map<String, Integer> waterByMonth = new LinkedHashMap<>();
 
@@ -198,8 +206,10 @@ public class StatsFragment extends Fragment {
         List<String> labels = new ArrayList<>();
         int idx = 0;
         for (String key : elecByMonth.keySet()) {
-            eEntries.add(new Entry(idx, elecByMonth.get(key)));
-            wEntries.add(new Entry(idx, waterByMonth.get(key)));
+            Integer eVal = elecByMonth.get(key);
+            Integer wVal = waterByMonth.get(key);
+            eEntries.add(new Entry(idx, eVal != null ? eVal : 0));
+            wEntries.add(new Entry(idx, wVal != null ? wVal : 0));
             labels.add(key);
             idx++;
         }
@@ -218,6 +228,7 @@ public class StatsFragment extends Fragment {
         lineChart.getXAxis().setValueFormatter(new IndexAxisValueFormatter(labels));
         lineChart.getXAxis().setPosition(XAxis.XAxisPosition.BOTTOM);
         lineChart.getXAxis().setGranularity(1f);
+        lineChart.getXAxis().setLabelCount(labels.size(), labels.size() > 1);
         lineChart.getDescription().setEnabled(false);
         lineChart.animateX(500);
         lineChart.invalidate();

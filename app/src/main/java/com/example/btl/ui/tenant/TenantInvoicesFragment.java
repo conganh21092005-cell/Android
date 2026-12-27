@@ -27,8 +27,6 @@ import com.example.btl.util.PdfHelper;
 import com.example.btl.util.SessionManager;
 import com.example.btl.viewmodel.TenantViewModel;
 
-import java.io.File;
-
 /**
  * Tab 2 Khách thuê: Đối chiếu hóa đơn chi tiết, xem ảnh công tơ, xuất PDF và thanh toán bằng VietQR động.
  */
@@ -65,8 +63,7 @@ public class TenantInvoicesFragment extends Fragment {
 
             @Override
             public void onCardClick(Invoice invoice) {
-                if (invoice.meterPhotoPath != null && !invoice.meterPhotoPath.isEmpty()
-                        && new File(invoice.meterPhotoPath).exists()) {
+                if (ImageHelper.hasImage(requireContext(), invoice.meterPhotoPath)) {
                     ImageHelper.showZoomDialog(requireContext(),
                             "Ảnh công tơ phòng " + invoice.roomName + " (" + invoice.month + ")",
                             invoice.meterPhotoPath);
@@ -103,6 +100,7 @@ public class TenantInvoicesFragment extends Fragment {
                 .setView(view)
                 .setPositiveButton("Xác nhận đã chuyển khoản", (d, w) ->
                         viewModel.confirmInvoicePaid(invoice.id, ok -> {
+                            if (!isAdded()) return;
                             Toast.makeText(getContext(), "Thanh toán thành công! Đã lưu vào lịch sử.", Toast.LENGTH_LONG).show();
                             NotificationHelper.send(requireContext(),
                                     "Thanh toán thành công",
