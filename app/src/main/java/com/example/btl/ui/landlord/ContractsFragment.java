@@ -69,21 +69,110 @@ public class ContractsFragment extends Fragment {
     private String cccdBackPath = "";
     private boolean capturingFront = true;
     private TextView activeCccdStatusTv;
+    private View activeCccdPreviewRow;
+    private View activeCccdFrontCard;
+    private View activeCccdBackCard;
+    private ImageView activeCccdFrontImg;
+    private ImageView activeCccdBackImg;
 
     private final ActivityResultLauncher<Void> cccdCameraLauncher = registerForActivityResult(
             new ActivityResultContracts.TakePicturePreview(),
             bitmap -> {
                 if (bitmap != null && getContext() != null) {
                     String path = ImageHelper.saveBitmap(getContext(), bitmap, capturingFront ? "cccd_front" : "cccd_back");
-                    if (capturingFront) cccdFrontPath = path;
-                    else cccdBackPath = path;
-                    if (activeCccdStatusTv != null) {
-                        activeCccdStatusTv.setText("CCCD: Mặt trước " + (cccdFrontPath.isEmpty() ? "✗" : "✓")
-                                + " | Mặt sau " + (cccdBackPath.isEmpty() ? "✗" : "✓"));
+                    if (!path.isEmpty()) {
+                        if (capturingFront) cccdFrontPath = path;
+                        else cccdBackPath = path;
+                        refreshCccdPreview();
                     }
                 }
             }
     );
+
+    private final ActivityResultLauncher<String> cccdGalleryLauncher = registerForActivityResult(
+            new ActivityResultContracts.GetContent(),
+            uri -> {
+                if (uri != null && getContext() != null) {
+                    String path = ImageHelper.copyFromUri(getContext(), uri, capturingFront ? "cccd_front" : "cccd_back");
+                    if (!path.isEmpty()) {
+                        if (capturingFront) cccdFrontPath = path;
+                        else cccdBackPath = path;
+                        refreshCccdPreview();
+                    } else {
+                        Toast.makeText(getContext(), "Không thể đọc ảnh đã chọn!", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }
+    );
+
+    private void refreshCccdPreview() {
+        if (getContext() == null) return;
+        boolean hasFront = ImageHelper.hasImage(getContext(), cccdFrontPath);
+        boolean hasBack = ImageHelper.hasImage(getContext(), cccdBackPath);
+
+        if (activeCccdStatusTv != null) {
+            if (!hasFront && !hasBack) {
+                activeCccdStatusTv.setText("CCCD: Chưa chọn ảnh");
+            } else {
+                activeCccdStatusTv.setText("CCCD: Mặt trước " + (hasFront ? "✓" : "✗")
+                        + " | Mặt sau " + (hasBack ? "✓" : "✗") + " (chạm ảnh để phóng to)");
+            }
+        }
+        if (activeCccdPreviewRow != null) {
+            activeCccdPreviewRow.setVisibility((hasFront || hasBack) ? View.VISIBLE : View.GONE);
+        }
+        if (activeCccdFrontCard != null && activeCccdFrontImg != null) {
+            if (hasFront) {
+                activeCccdFrontCard.setVisibility(View.VISIBLE);
+                ImageHelper.loadInto(getContext(), cccdFrontPath, activeCccdFrontImg, R.drawable.bg_room_placeholder);
+                activeCccdFrontImg.setOnClickListener(v ->
+                        ImageHelper.showZoomDialog(requireContext(), "CCCD mặt trước", cccdFrontPath));
+            } else {
+                activeCccdFrontCard.setVisibility(View.GONE);
+                activeCccdFrontImg.setImageDrawable(null);
+                activeCccdFrontImg.setOnClickListener(null);
+            }
+        }
+        if (activeCccdBackCard != null && activeCccdBackImg != null) {
+            if (hasBack) {
+                activeCccdBackCard.setVisibility(View.VISIBLE);
+                ImageHelper.loadInto(getContext(), cccdBackPath, activeCccdBackImg, R.drawable.bg_room_placeholder);
+                activeCccdBackImg.setOnClickListener(v ->
+                        ImageHelper.showZoomDialog(requireContext(), "CCCD mặt sau", cccdBackPath));
+            } else {
+                activeCccdBackCard.setVisibility(View.GONE);
+                activeCccdBackImg.setImageDrawable(null);
+                activeCccdBackImg.setOnClickListener(null);
+            }
+        }
+    }
+
+    private void showCccdSourceDialog(boolean isFront) {
+        capturingFront = isFront;
+        String currentPath = isFront ? cccdFrontPath : cccdBackPath;
+        boolean hasCurrent = getContext() != null && ImageHelper.hasImage(getContext(), currentPath);
+        String title = isFront ? "Ảnh CCCD mặt trước" : "Ảnh CCCD mặt sau";
+
+        String[] options = hasCurrent
+                ? new String[]{"Chọn ảnh từ thư viện", "Chụp ảnh bằng Camera", "Xóa ảnh này"}
+                : new String[]{"Chọn ảnh từ thư viện", "Chụp ảnh bằng Camera"};
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle(title)
+                .setItems(options, (d, which) -> {
+                    if (which == 0) {
+                        cccdGalleryLauncher.launch("image/*");
+                    } else if (which == 1) {
+                        cccdCameraLauncher.launch(null);
+                    } else if (which == 2) {
+                        if (isFront) cccdFrontPath = "";
+                        else cccdBackPath = "";
+                        refreshCccdPreview();
+                    }
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+    }
 
     @Nullable
     @Override
@@ -283,6 +372,12 @@ public class ContractsFragment extends Fragment {
         EditText edtService = view.findViewById(R.id.edtServiceFee);
         SignatureView signatureView = view.findViewById(R.id.signatureView);
         activeCccdStatusTv = view.findViewById(R.id.tvCccdStatus);
+        activeCccdPreviewRow = view.findViewById(R.id.layoutCccdPreviewRow);
+        activeCccdFrontCard = view.findViewById(R.id.cardCccdFrontPreview);
+        activeCccdBackCard = view.findViewById(R.id.cardCccdBackPreview);
+        activeCccdFrontImg = view.findViewById(R.id.imgCccdFrontPreview);
+        activeCccdBackImg = view.findViewById(R.id.imgCccdBackPreview);
+        refreshCccdPreview();
 
         List<String> roomNames = new ArrayList<>();
         int preselectRoomIdx = 0;
@@ -354,14 +449,8 @@ public class ContractsFragment extends Fragment {
         cal.add(Calendar.MONTH, 6);
         edtEnd.setText(sdf.format(cal.getTime()));
 
-        view.findViewById(R.id.btnCccdFront).setOnClickListener(v -> {
-            capturingFront = true;
-            cccdCameraLauncher.launch(null);
-        });
-        view.findViewById(R.id.btnCccdBack).setOnClickListener(v -> {
-            capturingFront = false;
-            cccdCameraLauncher.launch(null);
-        });
+        view.findViewById(R.id.btnCccdFront).setOnClickListener(v -> showCccdSourceDialog(true));
+        view.findViewById(R.id.btnCccdBack).setOnClickListener(v -> showCccdSourceDialog(false));
         view.findViewById(R.id.btnClearSig).setOnClickListener(v -> signatureView.clear());
 
         String dialogTitle = "Tạo hợp đồng thuê phòng";
@@ -523,7 +612,14 @@ public class ContractsFragment extends Fragment {
                 });
             }
         }));
-        dialog.setOnDismissListener(d -> activeCccdStatusTv = null);
+        dialog.setOnDismissListener(d -> {
+            activeCccdStatusTv = null;
+            activeCccdPreviewRow = null;
+            activeCccdFrontCard = null;
+            activeCccdBackCard = null;
+            activeCccdFrontImg = null;
+            activeCccdBackImg = null;
+        });
         dialog.show();
     }
 
@@ -589,13 +685,42 @@ public class ContractsFragment extends Fragment {
             layoutPhoto.setVisibility(View.GONE);
         }
 
+        View layoutCccd = dialogView.findViewById(R.id.layoutDetailCccdContainer);
+        View cardCccdFront = dialogView.findViewById(R.id.cardDetailCccdFront);
+        View cardCccdBack = dialogView.findViewById(R.id.cardDetailCccdBack);
+        ImageView imgCccdFront = dialogView.findViewById(R.id.imgDetailCccdFront);
+        ImageView imgCccdBack = dialogView.findViewById(R.id.imgDetailCccdBack);
+        boolean hasCccdFront = ImageHelper.hasImage(requireContext(), c.cccdFrontPath);
+        boolean hasCccdBack = ImageHelper.hasImage(requireContext(), c.cccdBackPath);
+        if (hasCccdFront || hasCccdBack) {
+            layoutCccd.setVisibility(View.VISIBLE);
+            if (hasCccdFront) {
+                cardCccdFront.setVisibility(View.VISIBLE);
+                ImageHelper.loadInto(requireContext(), c.cccdFrontPath, imgCccdFront, R.drawable.bg_room_placeholder);
+                imgCccdFront.setOnClickListener(v ->
+                        ImageHelper.showZoomDialog(requireContext(), "CCCD mặt trước - " + c.tenantName, c.cccdFrontPath));
+            } else {
+                cardCccdFront.setVisibility(View.GONE);
+            }
+            if (hasCccdBack) {
+                cardCccdBack.setVisibility(View.VISIBLE);
+                ImageHelper.loadInto(requireContext(), c.cccdBackPath, imgCccdBack, R.drawable.bg_room_placeholder);
+                imgCccdBack.setOnClickListener(v ->
+                        ImageHelper.showZoomDialog(requireContext(), "CCCD mặt sau - " + c.tenantName, c.cccdBackPath));
+            } else {
+                cardCccdBack.setVisibility(View.GONE);
+            }
+        } else {
+            layoutCccd.setVisibility(View.GONE);
+        }
+
         AlertDialog.Builder b = new AlertDialog.Builder(requireContext())
                 .setTitle("Chi tiết hợp đồng HD-" + c.id)
                 .setView(dialogView)
                 .setPositiveButton("Xuất PDF", (d, w) -> PdfHelper.exportAndOpenContractPdf(requireContext(), c))
                 .setNegativeButton("Đóng", null);
 
-        if (c.signaturePath != null && !c.signaturePath.isEmpty()) {
+        if (ImageHelper.hasImage(requireContext(), c.signaturePath)) {
             b.setNeutralButton("Xem chữ ký", (d, w) ->
                     ImageHelper.showZoomDialog(requireContext(), "Chữ ký hợp đồng " + c.roomName, c.signaturePath));
         }

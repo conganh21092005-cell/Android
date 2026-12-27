@@ -55,5 +55,69 @@
             android:lineSpacingExtra="4dp"
             android:textColor="@color/text_primary"
             android:textSize="14sp" />
+
+        <LinearLayout
+            android:id="@+id/layoutDetailCccdContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Ảnh CCCD đính kèm (chạm để phóng to):"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardDetailCccdFront"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:visibility="gone"
+                    app:cardCornerRadius="8dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#CFD8DC"
+                    app:strokeWidth="1dp">
+
+                    <ImageView
+                        android:id="@+id/imgDetailCccdFront"
+                        android:layout_width="match_parent"
+                        android:layout_height="96dp"
+                        android:contentDescription="CCCD mặt trước"
+                        android:scaleType="centerCrop" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardDetailCccdBack"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:visibility="gone"
+                    app:cardCornerRadius="8dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#CFD8DC"
+                    app:strokeWidth="1dp">
+
+                    <ImageView
+                        android:id="@+id/imgDetailCccdBack"
+                        android:layout_width="match_parent"
+                        android:layout_height="96dp"
+                        android:contentDescription="CCCD mặt sau"
+                        android:scaleType="centerCrop" />
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

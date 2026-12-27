@@ -11,13 +11,11 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
 import com.example.btl.R;
 import com.example.btl.data.entity.Issue;
 import com.example.btl.util.FormatUtils;
 import com.example.btl.util.ImageHelper;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -60,12 +58,14 @@ public class IssueAdapter extends RecyclerView.Adapter<IssueAdapter.VH> {
         h.tvMeta.setText(item.roomName + " - " + item.tenantName + " • " + FormatUtils.dateTime(item.createdAt));
         h.tvDesc.setText(item.description);
 
-        if (item.imagePath != null && !item.imagePath.isEmpty() && new File(item.imagePath).exists()) {
+        if (ImageHelper.hasImage(ctx, item.imagePath)) {
             h.imgPhoto.setVisibility(View.VISIBLE);
-            Glide.with(ctx).load(new File(item.imagePath)).into(h.imgPhoto);
+            ImageHelper.loadInto(ctx, item.imagePath, h.imgPhoto, R.drawable.bg_room_placeholder);
             h.imgPhoto.setOnClickListener(v -> ImageHelper.showZoomDialog(ctx, item.title, item.imagePath));
         } else {
             h.imgPhoto.setVisibility(View.GONE);
+            h.imgPhoto.setImageDrawable(null);
+            h.imgPhoto.setOnClickListener(null);
         }
 
         if (item.rating > 0) {

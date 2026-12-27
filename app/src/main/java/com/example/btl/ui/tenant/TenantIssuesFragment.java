@@ -38,20 +38,50 @@ public class TenantIssuesFragment extends Fragment {
     private Contract myContract;
 
     private String issuePhotoPath = "";
+    private View activePreviewContainer;
     private ImageView activePreview;
 
     private final ActivityResultLauncher<Void> issueCameraLauncher = registerForActivityResult(
             new ActivityResultContracts.TakePicturePreview(),
             bitmap -> {
                 if (bitmap != null && getContext() != null) {
-                    issuePhotoPath = ImageHelper.saveBitmap(getContext(), bitmap, "issue");
-                    if (activePreview != null) {
-                        activePreview.setVisibility(View.VISIBLE);
-                        activePreview.setImageBitmap(bitmap);
+                    String saved = ImageHelper.saveBitmap(getContext(), bitmap, "issue");
+                    if (!saved.isEmpty()) {
+                        issuePhotoPath = saved;
+                        refreshIssuePhotoPreview();
                     }
                 }
             }
     );
+
+    private final ActivityResultLauncher<String> issueGalleryLauncher = registerForActivityResult(
+            new ActivityResultContracts.GetContent(),
+            uri -> {
+                if (uri != null && getContext() != null) {
+                    String saved = ImageHelper.copyFromUri(getContext(), uri, "issue");
+                    if (!saved.isEmpty()) {
+                        issuePhotoPath = saved;
+                        refreshIssuePhotoPreview();
+                    } else {
+                        Toast.makeText(getContext(), "Không thể đọc ảnh đã chọn!", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }
+    );
+
+    private void refreshIssuePhotoPreview() {
+        if (activePreviewContainer == null || activePreview == null || getContext() == null) return;
+        if (ImageHelper.hasImage(getContext(), issuePhotoPath)) {
+            activePreviewContainer.setVisibility(View.VISIBLE);
+            ImageHelper.loadInto(getContext(), issuePhotoPath, activePreview, R.drawable.bg_room_placeholder);
+            activePreview.setOnClickListener(v ->
+                    ImageHelper.showZoomDialog(requireContext(), "Ảnh minh họa sự cố", issuePhotoPath));
+        } else {
+            activePreviewContainer.setVisibility(View.GONE);
+            activePreview.setImageDrawable(null);
+            activePreview.setOnClickListener(null);
+        }
+    }
 
     @Nullable
     @Override
@@ -87,9 +117,16 @@ public class TenantIssuesFragment extends Fragment {
         View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_create_issue, null);
         EditText edtTitle = view.findViewById(R.id.edtIssueTitle);
         EditText edtDesc = view.findViewById(R.id.edtIssueDesc);
+        activePreviewContainer = view.findViewById(R.id.layoutIssuePhotoPreview);
         activePreview = view.findViewById(R.id.imgIssuePreview);
+        refreshIssuePhotoPreview();
 
+        view.findViewById(R.id.btnPickIssuePhoto).setOnClickListener(v -> issueGalleryLauncher.launch("image/*"));
         view.findViewById(R.id.btnTakeIssuePhoto).setOnClickListener(v -> issueCameraLauncher.launch(null));
+        view.findViewById(R.id.btnRemoveIssuePhoto).setOnClickListener(v -> {
+            issuePhotoPath = "";
+            refreshIssuePhotoPreview();
+        });
 
         AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setTitle("Báo cáo sự cố / yêu cầu sửa chữa")
@@ -119,7 +156,10 @@ public class TenantIssuesFragment extends Fragment {
                 dialog.dismiss();
             });
         }));
-        dialog.setOnDismissListener(d -> activePreview = null);
+        dialog.setOnDismissListener(d -> {
+            activePreviewContainer = null;
+            activePreview = null;
+        });
         dialog.show();
     }
 

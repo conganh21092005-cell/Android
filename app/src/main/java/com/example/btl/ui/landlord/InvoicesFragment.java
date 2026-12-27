@@ -48,20 +48,50 @@ public class InvoicesFragment extends Fragment {
     private String filterStatus = "ALL";
 
     private String meterPhotoPath = "";
+    private View activeMeterPreviewContainer;
     private ImageView activeMeterPreview;
 
     private final ActivityResultLauncher<Void> meterCameraLauncher = registerForActivityResult(
             new ActivityResultContracts.TakePicturePreview(),
             bitmap -> {
                 if (bitmap != null && getContext() != null) {
-                    meterPhotoPath = ImageHelper.saveBitmap(getContext(), bitmap, "meter");
-                    if (activeMeterPreview != null) {
-                        activeMeterPreview.setVisibility(View.VISIBLE);
-                        activeMeterPreview.setImageBitmap(bitmap);
+                    String saved = ImageHelper.saveBitmap(getContext(), bitmap, "meter");
+                    if (!saved.isEmpty()) {
+                        meterPhotoPath = saved;
+                        refreshMeterPhotoPreview();
                     }
                 }
             }
     );
+
+    private final ActivityResultLauncher<String> meterGalleryLauncher = registerForActivityResult(
+            new ActivityResultContracts.GetContent(),
+            uri -> {
+                if (uri != null && getContext() != null) {
+                    String saved = ImageHelper.copyFromUri(getContext(), uri, "meter");
+                    if (!saved.isEmpty()) {
+                        meterPhotoPath = saved;
+                        refreshMeterPhotoPreview();
+                    } else {
+                        Toast.makeText(getContext(), "Không thể đọc ảnh đã chọn!", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }
+    );
+
+    private void refreshMeterPhotoPreview() {
+        if (activeMeterPreviewContainer == null || activeMeterPreview == null || getContext() == null) return;
+        if (ImageHelper.hasImage(getContext(), meterPhotoPath)) {
+            activeMeterPreviewContainer.setVisibility(View.VISIBLE);
+            ImageHelper.loadInto(getContext(), meterPhotoPath, activeMeterPreview, R.drawable.bg_room_placeholder);
+            activeMeterPreview.setOnClickListener(v ->
+                    ImageHelper.showZoomDialog(requireContext(), "Ảnh công tơ điện/nước", meterPhotoPath));
+        } else {
+            activeMeterPreviewContainer.setVisibility(View.GONE);
+            activeMeterPreview.setImageDrawable(null);
+            activeMeterPreview.setOnClickListener(null);
+        }
+    }
 
     @Nullable
     @Override
@@ -177,7 +207,9 @@ public class InvoicesFragment extends Fragment {
         EditText edtWOld = view.findViewById(R.id.edtWaterOld);
         EditText edtWNew = view.findViewById(R.id.edtWaterNew);
         EditText edtExtra = view.findViewById(R.id.edtExtraFee);
+        activeMeterPreviewContainer = view.findViewById(R.id.layoutMeterPhotoPreview);
         activeMeterPreview = view.findViewById(R.id.imgMeterPreview);
+        refreshMeterPhotoPreview();
 
         Calendar cal = Calendar.getInstance();
         edtMonth.setText(String.valueOf(cal.get(Calendar.MONTH) + 1));
@@ -206,7 +238,12 @@ public class InvoicesFragment extends Fragment {
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
 
+        view.findViewById(R.id.btnPickMeterPhoto).setOnClickListener(v -> meterGalleryLauncher.launch("image/*"));
         view.findViewById(R.id.btnTakeMeterPhoto).setOnClickListener(v -> meterCameraLauncher.launch(null));
+        view.findViewById(R.id.btnRemoveMeterPhoto).setOnClickListener(v -> {
+            meterPhotoPath = "";
+            refreshMeterPhotoPreview();
+        });
 
         AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setTitle("Chốt điện nước & Lập hóa đơn")
@@ -264,7 +301,10 @@ public class InvoicesFragment extends Fragment {
                 dialog.dismiss();
             }
         }));
-        dialog.setOnDismissListener(d -> activeMeterPreview = null);
+        dialog.setOnDismissListener(d -> {
+            activeMeterPreviewContainer = null;
+            activeMeterPreview = null;
+        });
         dialog.show();
     }
 
